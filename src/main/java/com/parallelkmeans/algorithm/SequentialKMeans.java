@@ -59,7 +59,10 @@ public class SequentialKMeans implements KMeans {
     }
     int iterations = 0;
     double maxMovement;
+    List<Long> iterationTimesNanos = new ArrayList<>();
+    long totalStart = System.nanoTime();
     do {
+        long iterStart = System.nanoTime();
         double[][] clusterSums = new double[k][dimensions];
         int[] clusterCounts = new int[k];
         calculateClusterSumsAndCounts(points, assignments, clusterSums, clusterCounts);
@@ -72,7 +75,9 @@ public class SequentialKMeans implements KMeans {
             centroidHistory.add(new ArrayList<>(centroids));
             assignmentHistory.add(assignments.clone());
         }
+        iterationTimesNanos.add(System.nanoTime() - iterStart);
     } while (maxMovement > config.getTolerance()&& iterations < config.getMaxIterations());
+    long totalNanos = System.nanoTime() - totalStart;
     double sse = calculateSSE(points, centroids, assignments, distanceMetric);
     if (config.isRecordHistory()) {
         return new KMeansResult(
@@ -80,6 +85,8 @@ public class SequentialKMeans implements KMeans {
                 assignments,
                 iterations,
                 sse,
+                totalNanos,
+                iterationTimesNanos,
                 centroidHistory,
                 assignmentHistory
         );
@@ -89,7 +96,9 @@ public class SequentialKMeans implements KMeans {
             centroids,
             assignments,
             iterations,
-            sse
+            sse,
+            totalNanos,
+            iterationTimesNanos
     );
 }
     private int[] assignPointsToClusters(List<Point> points,List<Centroid> centroids,DistanceMetric distanceMetric) {
