@@ -35,4 +35,9 @@ public class ParallelConfig {
     public int getChunkThreshold() {
         return chunkThreshold;
     }
+    public int getEffectiveThreads() {
+    return numThreads == 0
+            ? Runtime.getRuntime().availableProcessors()
+            : numThreads;
+}
 }
