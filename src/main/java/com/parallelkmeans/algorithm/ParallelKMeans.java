@@ -13,18 +13,18 @@ import com.parallelkmeans.model.Point;
 import com.parallelkmeans.model.ReductionResult;
 import com.parallelkmeans.parallel.ParallelAssignmentTask;
 import com.parallelkmeans.parallel.ParallelReduction;
+import com.parallelkmeans.model.ParallelConfig;
 
 public class ParallelKMeans implements KMeans {
 
-    private final int threads;
+    private final ParallelConfig parallelConfig;
 
-    public ParallelKMeans(int threads) {
-        if (threads <= 0) {
-            throw new IllegalArgumentException("Threads must be positive.");
-        }
-        this.threads = threads;
+public ParallelKMeans(ParallelConfig parallelConfig) {
+    if (parallelConfig == null) {
+        throw new IllegalArgumentException("Parallel config cannot be null.");
     }
-
+    this.parallelConfig = parallelConfig;
+}
     @Override
     public KMeansResult fit(List<Point> points, List<Centroid> initialCentroids,
                             KMeansConfig config, DistanceMetric distanceMetric) {
@@ -34,7 +34,7 @@ public class ParallelKMeans implements KMeans {
         List<List<Centroid>> centroidHistory = new ArrayList<>();
         List<int[]> assignmentHistory = new ArrayList<>();
         List<Long> iterationTimes = new ArrayList<>();
-        ForkJoinPool pool = new ForkJoinPool(threads);
+       ForkJoinPool pool = new ForkJoinPool(parallelConfig.getEffectiveThreads());
 
         try {
             // أول توزيع للنقط
