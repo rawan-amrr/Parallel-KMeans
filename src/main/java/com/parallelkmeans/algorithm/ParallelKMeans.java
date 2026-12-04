@@ -82,8 +82,9 @@ public ParallelKMeans(ParallelConfig parallelConfig) {
 
     private ReductionResult assign(ForkJoinPool pool, List<Point> points,
                                    List<Centroid> centroids, DistanceMetric metric) {
-        PartialResult result = pool.invoke(
-                new ParallelAssignmentTask(points, centroids, metric, 0, points.size()));
+               PartialResult result = pool.invoke(
+                new ParallelAssignmentTask(points, centroids, metric, 0, points.size(),
+                        parallelConfig.getChunkThreshold()));
         return ParallelReduction.reduce(List.of(result), points.size());
     }
 
