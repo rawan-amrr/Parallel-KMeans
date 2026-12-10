@@ -1,0 +1,1 @@
+DatasetSize,Dimensions,K,Threads,ChunkThreshold,Runs,SequentialAvgMs,ParallelAvgMs,Speedup,SequentialSSE,ParallelSSE,Iterations
