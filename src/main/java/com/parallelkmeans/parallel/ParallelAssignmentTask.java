@@ -13,11 +13,11 @@ public class ParallelAssignmentTask
 
     private static final long serialVersionUID = 1L;
 
-    private static final int THRESHOLD = 100;
+    private final int threshold;
 
     private final List<Point> points;
     private final List<Centroid> centroids;
-    private final DistanceMetric distanceMetric;
+       private final DistanceMetric distanceMetric;
 
     private final int start;
     private final int end;
@@ -27,7 +27,8 @@ public class ParallelAssignmentTask
             List<Centroid> centroids,
             DistanceMetric distanceMetric,
             int start,
-            int end) {
+            int end,
+            int threshold) {
 
         if (points == null || centroids == null ||
             distanceMetric == null) {
@@ -56,6 +57,12 @@ public class ParallelAssignmentTask
         this.distanceMetric = distanceMetric;
         this.start = start;
         this.end = end;
+                if (threshold <= 0) {
+            throw new IllegalArgumentException(
+                "Threshold must be positive."
+            );
+        }
+        this.threshold = threshold;
     }
 
     @Override
@@ -63,19 +70,20 @@ public class ParallelAssignmentTask
 
         int length = end - start;
 
-        if (length <= THRESHOLD) {
+        if (length <= threshold) {
             return calculateAssignments();
         }
 
         int middle = start + length / 2;
 
-        ParallelAssignmentTask leftTask =
+               ParallelAssignmentTask leftTask =
             new ParallelAssignmentTask(
                 points,
                 centroids,
                 distanceMetric,
                 start,
-                middle
+                middle,
+                threshold
             );
 
         ParallelAssignmentTask rightTask =
@@ -84,7 +92,8 @@ public class ParallelAssignmentTask
                 centroids,
                 distanceMetric,
                 middle,
-                end
+                end,
+                threshold
             );
 
         leftTask.fork();
