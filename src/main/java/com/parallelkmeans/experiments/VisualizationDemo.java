@@ -97,6 +97,19 @@ writer.newLine();
                 runner.saveParallelMovementPlot(
                  "results/charts/" + datasetName + "_k" + k + "_parallel_movement.png"
                   );
+
+              runner.saveSequentialEvolutionPlots(
+                  points,
+               "results/charts/evolution/"
+                 + datasetName + "_k" + k + "_sequential"
+               );
+
+           runner.saveParallelEvolutionPlots(
+                 points,
+              "results/charts/evolution/"
+             + datasetName + "_k" + k + "_parallel"
+               );
+
             }
         }
       } 
