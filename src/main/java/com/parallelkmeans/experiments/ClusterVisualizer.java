@@ -624,4 +624,183 @@ public class ClusterVisualizer {
             );
         }
     }
+
+public void saveClusterEvolutionPlots(
+        List<Point> points,
+        KMeansResult result,
+        String outputDirectory) throws IOException {
+
+    if (points == null || points.isEmpty()) {
+        throw new IllegalArgumentException(
+                "Points cannot be empty"
+        );
+    }
+
+    if (result == null) {
+        throw new IllegalArgumentException(
+                "KMeans result cannot be null"
+        );
+    }
+
+    if (outputDirectory == null
+            || outputDirectory.trim().isEmpty()) {
+        throw new IllegalArgumentException(
+                "Output directory cannot be empty"
+        );
+    }
+
+    if (!result.hasHistory()) {
+        throw new IllegalArgumentException(
+                "Cluster history is not available"
+        );
+    }
+
+    List<List<Centroid>> centroidHistory =
+            result.getCentroidHistory();
+
+    List<int[]> assignmentHistory =
+            result.getAssignmentHistory();
+
+    validateHistory(centroidHistory);
+
+    if (centroidHistory.size() != assignmentHistory.size()) {
+        throw new IllegalArgumentException(
+                "Centroid and assignment history sizes must match"
+        );
+    }
+
+    if (centroidHistory.size() < 2) {
+        throw new IllegalArgumentException(
+                "At least two history snapshots are required"
+        );
+    }
+
+    if (points.size() != result.getNumPoints()) {
+        throw new IllegalArgumentException(
+                "Points count does not match result"
+        );
+    }
+
+    validateDimensions(points, centroidHistory.get(0));
+
+    // Calculate shared bounds for all iterations.
+    double minX = Double.MAX_VALUE;
+    double maxX = -Double.MAX_VALUE;
+    double minY = Double.MAX_VALUE;
+    double maxY = -Double.MAX_VALUE;
+
+    for (Point point : points) {
+        double x = point.getCoordinate(0);
+        double y = point.getCoordinate(1);
+
+        minX = Math.min(minX, x);
+        maxX = Math.max(maxX, x);
+        minY = Math.min(minY, y);
+        maxY = Math.max(maxY, y);
+    }
+
+    for (List<Centroid> snapshot : centroidHistory) {
+        for (Centroid centroid : snapshot) {
+            double x = centroid.getCoordinate(0);
+            double y = centroid.getCoordinate(1);
+
+            minX = Math.min(minX, x);
+            maxX = Math.max(maxX, x);
+            minY = Math.min(minY, y);
+            maxY = Math.max(maxY, y);
+        }
+    }
+
+    // Create output directory.
+    File directory = new File(outputDirectory);
+
+    if (!directory.exists() && !directory.mkdirs()) {
+        throw new IOException(
+                "Could not create evolution directory"
+        );
+    }
+
+    // Draw one image for each iteration.
+    for (int i = 0; i < centroidHistory.size(); i++) {
+
+        List<Centroid> centroids = centroidHistory.get(i);
+        int[] assignments = assignmentHistory.get(i);
+
+        if (assignments.length != points.size()) {
+            throw new IllegalArgumentException(
+                    "Assignments must match the number of points"
+            );
+        }
+
+        BufferedImage image = createCanvas();
+        Graphics2D graphics = image.createGraphics();
+
+        try {
+            drawTitle(graphics);
+            drawAxes(graphics);
+            drawLegend(graphics, centroids.size());
+
+            graphics.setColor(Color.BLACK);
+            graphics.setFont(
+                    new java.awt.Font(
+                            "Arial",
+                            java.awt.Font.BOLD,
+                            18
+                    )
+            );
+
+            graphics.drawString(
+                    "Cluster Evolution - Iteration " + i,
+                    WIDTH / 2 - 190,
+                    65
+            );
+
+            drawPoints(
+                    graphics,
+                    points,
+                    assignments,
+                    minX,
+                    maxX,
+                    minY,
+                    maxY
+            );
+
+            drawCentroids(
+                    graphics,
+                    centroids,
+                    minX,
+                    maxX,
+                    minY,
+                    maxY
+            );
+
+        } finally {
+            graphics.dispose();
+        }
+
+        File outputFile = new File(
+                directory,
+                "iteration_" + i + ".png"
+        );
+
+        boolean saved = ImageIO.write(
+                image,
+                "png",
+                outputFile
+        );
+
+        if (!saved) {
+            throw new IOException(
+                    "Could not save evolution image: "
+                    + outputFile.getPath()
+            );
+        }
+    }
+
+    System.out.println(
+            "Cluster evolution images saved: "
+            + centroidHistory.size()
+    );
+ }
+
 }
