@@ -196,4 +196,39 @@ public List<Centroid> initializeCentroids(
     }
     return true;
   }
+
+public void saveSequentialEvolutionPlots(
+        List<Point> points,
+        String outputDirectory) throws IOException {
+
+    if (sequentialResult == null) {
+        throw new IllegalStateException(
+                "Sequential result is not available."
+        );
+    }
+
+    visualizer.saveClusterEvolutionPlots(
+            points,
+            sequentialResult,
+            outputDirectory
+    );
+}
+
+public void saveParallelEvolutionPlots(
+        List<Point> points,
+        String outputDirectory) throws IOException {
+
+    if (parallelResult == null) {
+        throw new IllegalStateException(
+                "Parallel result is not available."
+        );
+    }
+
+    visualizer.saveClusterEvolutionPlots(
+            points,
+            parallelResult,
+            outputDirectory
+    );
+  }
+
 } 
