@@ -12,7 +12,6 @@ public class ParallelReduction {
             throw new IllegalArgumentException("No partial results to reduce.");
         }
 
-        // 1) نعرف عدد الـ clusters والـ features ونجهز أماكن فاضية
         double[][] firstSums = parts.get(0).getClusterSums();
         int k = firstSums.length;
         int dimensions = firstSums[0].length;
@@ -22,7 +21,7 @@ public class ParallelReduction {
         double[][] sums = new double[k][dimensions];
         int[] counts = new int[k];
 
-        // 2) نلف على تقرير كل جزء
+        
         for (PartialResult part : parts) {
             int start = part.getStartIndex();
             int[] partAssignments = part.getAssignments();
@@ -33,7 +32,7 @@ public class ParallelReduction {
                 throw new IllegalArgumentException("Partial results have different shapes.");
             }
 
-            // 3) نحط كل نقطة في مكانها ونتأكد إنها مش متكررة
+           
             for (int i = 0; i < partAssignments.length; i++) {
                 if (filled[start + i]) {
                     throw new IllegalArgumentException("Point processed twice.");
@@ -42,7 +41,6 @@ public class ParallelReduction {
                 assignments[start + i] = partAssignments[i];
             }
 
-            // 4) نجمع الأعداد والمجاميع
             for (int c = 0; c < k; c++) {
                 counts[c] += partCounts[c];
                 for (int d = 0; d < dimensions; d++) {
@@ -51,7 +49,7 @@ public class ParallelReduction {
             }
         }
 
-        // 5) نتأكد إن مفيش نقطة ضاعت
+      
         for (boolean done : filled) {
             if (!done) {
                 throw new IllegalArgumentException("Some points are missing.");

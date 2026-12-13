@@ -197,7 +197,6 @@ public class DatasetLoader {
                 StandardOpenOption.TRUNCATE_EXISTING,
                 StandardOpenOption.WRITE)) {
 
-            // Write CSV header.
             for (int i = 0; i < dimensions; i++) {
 
                 if (i > 0) {
@@ -209,7 +208,7 @@ public class DatasetLoader {
 
             writer.newLine();
 
-            // Write point coordinates.
+            
             for (Point point : points) {
 
                 for (int i = 0; i < dimensions; i++) {

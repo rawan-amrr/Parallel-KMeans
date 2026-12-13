@@ -24,7 +24,7 @@ public class ParallelKMeansTest {
 
     private final DistanceMetric metric = new EuclideanDistance();
 
-    // 1) مثال صغير إجابته محسوبة بالإيد
+   
     @Test
     void smallDatasetGivesExpectedResult() {
         List<Point> points = List.of(
@@ -33,7 +33,7 @@ public class ParallelKMeansTest {
         List<Centroid> start = List.of(new Centroid(1, 1), new Centroid(9, 9));
         KMeansConfig config = new KMeansConfig(2, 100, 0.001, 42L);
 
-        // threshold = 1 عشان نجبر الكود يقسم فعلاً
+        
         KMeansResult result = new ParallelKMeans(new ParallelConfig(2, 1))
                 .fit(points, start, config, metric);
 
@@ -46,7 +46,6 @@ public class ParallelKMeansTest {
         assertEquals(2, result.getIterations());
     }
 
-    // 2) الفرع الفاضي يفضل مكانه
     @Test
     void emptyClusterKeepsItsCentroid() {
         List<Point> points = List.of(
@@ -62,7 +61,7 @@ public class ParallelKMeansTest {
                 result.getCentroids().get(1).getCoordinates(), 1e-9);
     }
 
-    // 3) داتا كبيرة: التوالي لازم يطلع زي العادي مع أعداد threads مختلفة
+   
     @Test
     void parallelMatchesSequentialOnLargeDataset() {
         Random random = new Random(42);
@@ -97,7 +96,7 @@ public class ParallelKMeansTest {
         }
     }
 
-    // 4) مدخلات غلط: K = 3 بس بعتنا فرعين
+    
     @Test
     void wrongNumberOfCentroidsIsRejected() {
         List<Point> points = List.of(new Point(1, 1), new Point(2, 2));

@@ -51,13 +51,13 @@ public ParallelKMeans(ParallelConfig parallelConfig) {
             do {
                 long iterationStart = System.nanoTime();
 
-                // 1) حرّك المراكز
+                
                 List<Centroid> newCentroids = updateCentroids(centroids, current);
-                // 2) أكبر مسافة اتحركها أي مركز
+               
                 maxMovement = maxMovement(centroids, newCentroids, distanceMetric);
                 centroids = newCentroids;
                 iterations++;
-                // 3) وزّع النقط من جديد بالتوازي
+             
                 current = assign(pool, points, centroids, distanceMetric);
 
                 if (config.isRecordHistory()) {
@@ -72,7 +72,6 @@ public ParallelKMeans(ParallelConfig parallelConfig) {
             int[] assignments = current.getAssignments();
             double sse = calculateSse(points, centroids, assignments, distanceMetric);
 
-            // لو مفيش history الليستين بيبقوا فاضيين والـ KMeansResult بيقبل ده
             return new KMeansResult(centroids, assignments, iterations, sse,
                     totalTime, iterationTimes, centroidHistory, assignmentHistory);
         } finally {

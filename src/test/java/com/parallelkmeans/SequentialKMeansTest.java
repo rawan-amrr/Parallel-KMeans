@@ -17,7 +17,7 @@ class SequentialKMeansTest {
     private final SequentialKMeans kMeans = new SequentialKMeans();
     private final EuclideanDistance distance = new EuclideanDistance();
 
-    // 1. Test basic clustering
+   
     @Test
     void testBasicClustering() {
 
@@ -136,7 +136,7 @@ class SequentialKMeansTest {
         assertEquals(1, result.getIterations());
     }
 
-    // 5. Test maximum iterations limit
+  
     @Test
     void testMaxIterations() {
 
@@ -161,7 +161,6 @@ class SequentialKMeansTest {
         assertEquals(2, result.getIterations());
     }
 
-    // 6. Test SSE calculation
     @Test
     void testSSECalculation() {
 
@@ -186,7 +185,7 @@ class SequentialKMeansTest {
         assertEquals(8.0, result.getSse(), 0.0001);
     }
 
-    // 7. Test history recording enabled
+  
     @Test
     void testHistoryRecordingEnabled() {
 
@@ -223,7 +222,6 @@ class SequentialKMeansTest {
         );
     }
 
-    // 8. Test history recording disabled
     @Test
     void testHistoryRecordingDisabled() {
 
@@ -248,7 +246,7 @@ class SequentialKMeansTest {
         assertFalse(result.hasHistory());
     }
 
-    // 9. Test empty cluster handling
+   
     @Test
     void testEmptyCluster() {
 
@@ -275,7 +273,7 @@ class SequentialKMeansTest {
         );
     }
 
-    // 10. Test that initial centroids are not modified
+  
     @Test
     void testInitialCentroidsAreNotModified() {
 
@@ -309,7 +307,7 @@ class SequentialKMeansTest {
         );
     }
 
-    // 11. Test empty points list
+   
     @Test
     void testEmptyPointsList() {
 
@@ -328,7 +326,7 @@ class SequentialKMeansTest {
         );
     }
 
-    // 12. Test invalid number of centroids
+
     @Test
     void testInvalidNumberOfCentroids() {
 

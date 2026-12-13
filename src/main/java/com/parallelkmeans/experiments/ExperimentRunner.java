@@ -230,5 +230,42 @@ public void saveParallelEvolutionPlots(
             outputDirectory
     );
   }
+  public double[][] calculateElbow(
+        List<Point> points,
+        int minK,
+        int maxK,
+        long seed) {
+
+    if (points == null || points.isEmpty()) {
+        throw new IllegalArgumentException("Dataset is empty.");
+    }
+
+    if (minK < 1 || maxK < minK || maxK > points.size()) {
+        throw new IllegalArgumentException("Invalid K range.");
+    }
+
+    double[][] results = new double[maxK - minK + 1][2];
+
+    for (int k = minK; k <= maxK; k++) {
+
+        List<Centroid> initialCentroids =
+                initialization.initialize(points, k, seed);
+
+        KMeansConfig config =
+                new KMeansConfig(k, 100, 0.0001, seed);
+
+        KMeansResult result = sequentialKMeans.fit(
+                points,
+                initialCentroids,
+                config,
+                distanceMetric
+        );
+
+        results[k - minK][0] = k;
+        results[k - minK][1] = result.getSse();
+    }
+
+    return results;
+}
 
 } 

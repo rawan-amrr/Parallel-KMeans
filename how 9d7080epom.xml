@@ -1,0 +1,285 @@
+[1mdiff --git a/src/main/java/com/parallelkmeans/algorithm/ParallelKMeans.java b/src/main/java/com/parallelkmeans/algorithm/ParallelKMeans.java[m
+[1mnew file mode 100644[m
+[1mindex 0000000..9fb173f[m
+[1m--- /dev/null[m
+[1m+++ b/src/main/java/com/parallelkmeans/algorithm/ParallelKMeans.java[m
+[36m@@ -0,0 +1,153 @@[m
+[32m+[m[32mpackage com.parallelkmeans.algorithm;[m
+[32m+[m
+[32m+[m[32mimport java.util.ArrayList;[m
+[32m+[m[32mimport java.util.List;[m
+[32m+[m[32mimport java.util.concurrent.ForkJoinPool;[m
+[32m+[m
+[32m+[m[32mimport com.parallelkmeans.distance.DistanceMetric;[m
+[32m+[m[32mimport com.parallelkmeans.model.Centroid;[m
+[32m+[m[32mimport com.parallelkmeans.model.KMeansConfig;[m
+[32m+[m[32mimport com.parallelkmeans.model.KMeansResult;[m
+[32m+[m[32mimport com.parallelkmeans.model.PartialResult;[m
+[32m+[m[32mimport com.parallelkmeans.model.Point;[m
+[32m+[m[32mimport com.parallelkmeans.model.ReductionResult;[m
+[32m+[m[32mimport com.parallelkmeans.parallel.ParallelAssignmentTask;[m
+[32m+[m[32mimport com.parallelkmeans.parallel.ParallelReduction;[m
+[32m+[m[32mimport com.parallelkmeans.model.ParallelConfig;[m
+[32m+[m
+[32m+[m[32mpublic class ParallelKMeans implements KMeans {[m
+[32m+[m
+[32m+[m[32m    private final ParallelConfig parallelConfig;[m
+[32m+[m
+[32m+[m[32mpublic ParallelKMeans(ParallelConfig parallelConfig) {[m
+[32m+[m[32m    if (parallelConfig == null) {[m
+[32m+[m[32m        throw new IllegalArgumentException("Parallel config cannot be null.");[m
+[32m+[m[32m    }[m
+[32m+[m[32m    this.parallelConfig = parallelConfig;[m
+[32m+[m[32m}[m
+[32m+[m[32m    @Override[m
+[32m+[m[32m    public KMeansResult fit(List<Point> points, List<Centroid> initialCentroids,[m
+[32m+[m[32m                            KMeansConfig config, DistanceMetric distanceMetric) {[m
+[32m+[m[32m        validate(points, initialCentroids, config, distanceMetric);[m
+[32m+[m
+[32m+[m[32m        List<Centroid> centroids = new ArrayList<>(initialCentroids);[m
+[32m+[m[32m        List<List<Centroid>> centroidHistory = new ArrayList<>();[m
+[32m+[m[32m        List<int[]> assignmentHistory = new ArrayList<>();[m
+[32m+[m[32m        List<Long> iterationTimes = new ArrayList<>();[m
+[32m+[m[32m       ForkJoinPool pool = new ForkJoinPool(parallelConfig.getEffectiveThreads());[m
+[32m+[m
+[32m+[m[32m        try {[m
+[32m+[m[32m            // أول توزيع للنقط[m
+[32m+[m[32m            ReductionResult current = assign(pool, points, centroids, distanceMetric);[m
+[32m+[m[32m            if (config.isRecordHistory()) {[m
+[32m+[m[32m                centroidHistory.add(new ArrayList<>(centroids));[m
+[32m+[m[32m                assignmentHistory.add(current.getAssignments());[m
+[32m+[m[32m            }[m
+[32m+[m
+[32m+[m[32m            int iterations = 0;[m
+[32m+[m[32m            double maxMovement;[m
+[32m+[m[32m            long totalStart = System.nanoTime();[m
+[32m+[m
+[32m+[m[32m            do {[m
+[32m+[m[32m                long iterationStart = System.nanoTime();[m
+[32m+[m
+[32m+[m[32m                // 1) حرّك المراكز[m
+[32m+[m[32m                List<Centroid> newCentroids = updateCentroids(centroids, current);[m
+[32m+[m[32m                // 2) أكبر مسافة اتحركها أي مركز[m
+[32m+[m[32m                maxMovement = maxMovement(centroids, newCentroids, distanceMetric);[m
+[32m+[m[32m                centroids = newCentroids;[m
+[32m+[m[32m                iterations++;[m
+[32m+[m[32m                // 3) وزّع النقط من جديد بالتوازي[m
+[32m+[m[32m                current = assign(pool, points, centroids, distanceMetric);[m
+[32m+[m
+[32m+[m[32m                if (config.isRecordHistory()) {[m
+[32m+[m[32m                    centroidHistory.add(new ArrayList<>(centroids));[m
+[32m+[m[32m                    assignmentHistory.add(current.getAssignments());[m
+[32m+[m[32m                }[m
+[32m+[m[32m                iterationTimes.add(System.nanoTime() - iterationStart);[m
+[32m+[m[32m            } while (maxMovement > config.getTolerance()[m
+[32m+[m[32m                    && iterations < config.getMaxIterations());[m
+[32m+[m
+[32m+[m[32m            long totalTime = System.nanoTime() - totalStart;[m
+[32m+[m[32m            int[] assignments = current.getAssignments();[m
+[32m+[m[32m            double sse = calculateSse(points, centroids, assignments, distanceMetric);[m
+[32m+[m
+[32m+[m[32m            // لو مفيش history الليستين بيبقوا فاضيين والـ KMeansResult بيقبل ده[m
+[32m+[m[32m            return new KMeansResult(centroids, assignments, iterations, sse,[m
+[32m+[m[32m                    totalTime, iterationTimes, centroidHistory, assignmentHistory);[m
+[32m+[m[32m        } finally {[m
+[32m+[m[32m            pool.shutdown();[m
+[32m+[m[32m        }[m
+[32m+[m[32m    }[m
+[32m+[m
+[32m+[m[32m    private ReductionResult assign(ForkJoinPool pool, List<Point> points,[m
+[32m+[m[32m                                   List<Centroid> centroids, DistanceMetric metric) {[m
+[32m+[m[32m               PartialResult result = pool.invoke([m
+[32m+[m[32m                new ParallelAssignmentTask(points, centroids, metric, 0, points.size(),[m
+[32m+[m[32m                        parallelConfig.getChunkThreshold()));[m
+[32m+[m[32m        return ParallelReduction.reduce(List.of(result), points.size());[m
+[32m+[m[32m    }[m
+[32m+[m
+[32m+[m[32m    private List<Centroid> updateCentroids(List<Centroid> old, ReductionResult result) {[m
+[32m+[m[32m        double[][] sums = result.getClusterSums();[m
+[32m+[m[32m        int[] counts = result.getClusterCounts();[m
+[32m+[m[32m        List<Centroid> updated = new ArrayList<>();[m
+[32m+[m
+[32m+[m[32m        for (int c = 0; c < old.size(); c++) {[m
+[32m+[m[32m            if (counts[c] == 0) {[m
+[32m+[m[32m                updated.add(old.get(c)); // cluster فاضي: نسيب مركزه القديم[m
+[32m+[m[32m                continue;[m
+[32m+[m[32m            }[m
+[32m+[m[32m            double[] mean = new double[sums[c].length];[m
+[32m+[m[32m            for (int d = 0; d < mean.length; d++) {[m
+[32m+[m[32m                mean[d] = sums[c][d] / counts[c];[m
+[32m+[m[32m            }[m
+[32m+[m[32m            updated.add(new Centroid(mean));[m
+[32m+[m[32m        }[m
+[32m+[m[32m        return updated;[m
+[32m+[m[32m    }[m
+[32m+[m
+[32m+[m[32m    private double maxMovement(List<Centroid> old, List<Centroid> updated,[m
+[32m+[m[32m                               DistanceMetric metric) {[m
+[32m+[m[32m        double max = 0.0;[m
+[32m+[m[32m        for (int i = 0; i < old.size(); i++) {[m
+[32m+[m[32m            double movement = metric.calculate([m
+[32m+[m[32m                    new Point(old.get(i).getCoordinates()), updated.get(i));[m
+[32m+[m[32m            max = Math.max(max, movement);[m
+[32m+[m[32m        }[m
+[32m+[m[32m        return max;[m
+[32m+[m[32m    }[m
+[32m+[m
+[32m+[m[32m    private double calculateSse(List<Point> points, List<Centroid> centroids,[m
+[32m+[m[32m                                int[] assignments, DistanceMetric metric) {[m
+[32m+[m[32m        double sse = 0.0;[m
+[32m+[m[32m        for (int i = 0; i < points.size(); i++) {[m
+[32m+[m[32m            double distance = metric.calculate(points.get(i), centroids.get(assignments[i]));[m
+[32m+[m[32m            sse += distance * distance;[m
+[32m+[m[32m        }[m
+[32m+[m[32m        return sse;[m
+[32m+[m[32m    }[m
+[32m+[m
+[32m+[m[32m    private void validate(List<Point> points, List<Centroid> centroids,[m
+[32m+[m[32m                          KMeansConfig config, DistanceMetric metric) {[m
+[32m+[m[32m        if (points == null || points.isEmpty() || centroids == null[m
+[32m+[m[32m                || config == null || metric == null[m
+[32m+[m[32m                || centroids.size() != config.getK()) {[m
+[32m+[m[32m            throw new IllegalArgumentException("Invalid K-Means input.");[m
+[32m+[m[32m        }[m
+[32m+[m[32m        if (points.get(0) == null) {[m
+[32m+[m[32m            throw new IllegalArgumentException("Points cannot contain null.");[m
+[32m+[m[32m        }[m
+[32m+[m[32m        int dimensions = points.get(0).getDimensions();[m
+[32m+[m[32m        for (Point p : points) {[m
+[32m+[m[32m            if (p == null || p.getDimensions() != dimensions) {[m
+[32m+[m[32m                throw new IllegalArgumentException("Invalid point.");[m
+[32m+[m[32m            }[m
+[32m+[m[32m        }[m
+[32m+[m[32m        for (Centroid c : centroids) {[m
+[32m+[m[32m            if (c == null || c.getDimensions() != dimensions) {[m
+[32m+[m[32m                throw new IllegalArgumentException("Invalid centroid.");[m
+[32m+[m[32m            }[m
+[32m+[m[32m        }[m
+[32m+[m[32m    }[m
+[32m+[m[32m}[m
+\ No newline at end of file[m
+[1mdiff --git a/src/main/java/com/parallelkmeans/algorithm/SequentialKMeans.java b/src/main/java/com/parallelkmeans/algorithm/SequentialKMeans.java[m
+[1mnew file mode 100644[m
+[1mindex 0000000..3f266a2[m
+[1m--- /dev/null[m
+[1m+++ b/src/main/java/com/parallelkmeans/algorithm/SequentialKMeans.java[m
+[36m@@ -0,0 +1,176 @@[m
+[32m+[m[32mpackage com.parallelkmeans.algorithm;[m
+[32m+[m[32mimport java.util.List;[m
+[32m+[m[32mimport java.util.ArrayList;[m
+[32m+[m[32mimport com.parallelkmeans.model.Point;[m
+[32m+[m[32mimport com.parallelkmeans.model.Centroid;[m
+[32m+[m[32mimport com.parallelkmeans.model.KMeansConfig;[m
+[32m+[m[32mimport com.parallelkmeans.model.KMeansResult;[m
+[32m+[m[32mimport com.parallelkmeans.distance.DistanceMetric;[m
+[32m+[m
+[32m+[m[32mpublic class SequentialKMeans implements KMeans {[m
+[32m+[m[32m    @Override[m
+[32m+[m[32m    public KMeansResult fit(List<Point> points,List<Centroid> initialCentroids,KMeansConfig config,DistanceMetric distanceMetric) {[m
+[32m+[m[32m    if (points == null || points.isEmpty()) {[m
+[32m+[m[32m        throw new IllegalArgumentException("Points list cannot be null or empty.");[m
+[32m+[m[32m    }[m
+[32m+[m[32m    if (initialCentroids == null || initialCentroids.isEmpty()) {[m
+[32m+[m[32m        throw new IllegalArgumentException("Initial centroids cannot be null or empty.");[m
+[32m+[m[32m    }[m
+[32m+[m[32m    if (config == null) {[m
+[32m+[m[32m        throw new IllegalArgumentException("Config cannot be null.");[m
+[32m+[m[32m    }[m
+[32m+[m[32m    if (distanceMetric == null) {[m
+[32m+[m[32m        throw new IllegalArgumentException("Distance metric cannot be null.");[m
+[32m+[m[32m    }[m
+[32m+[m[32m    if (initialCentroids.size() != config.getK()) {[m
+[32m+[m[32m        throw new IllegalArgumentException("Number of initial centroids must equal K.");[m
+[32m+[m[32m    }[m
+[32m+[m[32m    if (points.get(0) == null) {[m
+[32m+[m[32m    throw new IllegalArgumentException("Points cannot contain null values.");[m
+[32m+[m[32m    }[m
+[32m+[m[32m    int dimensions = points.get(0).getDimensions();[m
+[32m+[m[32m    for (Point point : points) {[m
+[32m+[m[32m        if (point == null || point.getDimensions() != dimensions) {[m
+[32m+[m[32m            throw new IllegalArgumentException("All points must have the same dimensions.");[m
+[32m+[m[32m        }[m
+[32m+[m[32m    }[m
+[32m+[m
+[32m+[m[32m    for (Centroid centroid : initialCentroids) {[m
+[32m+[m[32m        if (centroid == null || centroid.getDimensions() != dimensions) {[m
+[32m+[m[32m            throw new IllegalArgumentException([m
+[32m+[m[32m                    "All centroids must have the same dimensions as the points."[m
+[32m+[m[32m            );[m
+[32m+[m[32m        }[m
+[32m+[m[32m    }[m
+[32m+[m
+[32m+[m[32m    List<Centroid> centroids = new ArrayList<>();[m
+[32m+[m[32m    for (Centroid centroid : initialCentroids) {[m
+[32m+[m[32m        centroids.add(new Centroid(centroid.getCoordinates()));[m
+[32m+[m[32m    }[m
+[32m+[m[32m    int k = config.getK();[m
+[32m+[m[32m    int[] assignments = assignPointsToClusters([m
+[32m+[m[32m            points, centroids, distanceMetric[m
+[32m+[m[32m    );[m
+[32m+[m[32m    List<List<Centroid>> centroidHistory = new ArrayList<>();[m
+[32m+[m[32m    List<int[]> assignmentHistory = new ArrayList<>();[m
+[32m+[m[32m    if (config.isRecordHistory()) {[m
+[32m+[m[32m        centroidHistory.add(new ArrayList<>(centroids));[m
+[32m+[m[32m        assignmentHistory.add(assignments.clone());[m
+[32m+[m[32m    }[m
+[32m+[m[32m    int iterations = 0;[m
+[32m+[m[32m    double maxMovement;[m
+[32m+[m[32m    List<Long> iterationTimesNanos = new ArrayList<>();[m
+[32m+[m[32m    long totalStart = System.nanoTime();[m
+[32m+[m[32m    do {[m
+[32m+[m[32m        long iterStart = System.nanoTime();[m
+[32m+[m[32m        double[][] clusterSums = new double[k][dimensions];[m
+[32m+[m[32m        int[] clusterCounts = new int[k];[m
+[32m+[m[32m        calculateClusterSumsAndCounts(points, assignments, clusterSums, clusterCounts);[m
+[32m+[m[32m        List<Centroid> newCentroids = calculateNewCentroids(centroids, clusterSums, clusterCounts);[m
+[32m+[m[32m        maxMovement = calculateMaxMovement(centroids, newCentroids, distanceMetric);[m
+[32m+[m[32m        centroids = newCentroids;[m
+[32m+[m[32m        iterations++;[m
+[32m+[m[32m        assignments = assignPointsToClusters(points, centroids, distanceMetric);[m
+[32m+[m[32m        if (config.isRecordHistory()) {[m
+[32m+[m[32m            centroidHistory.add(new ArrayList<>(centroids));[m
+[32m+[m[32m            assignmentHistory.add(assignments.clone());[m
+[32m+[m[32m        }[m
+[32m+[m[32m        iterationTimesNanos.add(System.nanoTime() - iterStart);[m
+[32m+[m[32m    } while (maxMovement > config.getTolerance()&& iterations < config.getMaxIterations());[m
+[32m+[m[32m    long totalNanos = System.nanoTime() - totalStart;[m
+[32m+[m[32m    double sse = calculateSSE(points, centroids, assignments, distanceMetric);[m
+[32m+[m[32m    if (config.isRecordHistory()) {[m
+[32m+[m[32m        return new KMeansResult([m
+[32m+[m[32m                centroids,[m
+[32m+[m[32m                assignments,[m
+[32m+[m[32m                iterations,[m
+[32m+[m[32m                sse,[m
+[32m+[m[32m                totalNanos,[m
+[32m+[m[32m                iterationTimesNanos,[m
+[32m+[m[32m                centroidHistory,[m
+[32m+[m[32m                assignmentHistory[m
+[32m+[m[32m        );[m
+[32m+[m[32m    }[m
+[32m+[m
+[32m+[m[32m    return new KMeansResult([m
+[32m+[m[32m            centroids,[m
+[32m+[m[32m            assignments,[m
+[32m+[m[32m            iterations,[m
+[32m+[m[32m            sse,[m
+[32m+[m[32m            totalNanos,[m
+[32m+[m[32m            iterationTimesNanos[m
+[32m+[m[32m    );[m
+[32m+[m[32m}[m
+[32m+[m[32m    private int[] assignPointsToClusters(List<Point> points,List<Centroid> centroids,DistanceMetric distanceMetric) {[m
+[32m+[m[32m        int[] assignments = new int[points.size()];[m
+[32m+[m[32m        for (int i = 0; i < points.size(); i++) {[m
+[32m+[m[32m            Point point = points.get(i);[m
+[32m+[m[32m            double minDistance = Double.POSITIVE_INFINITY;[m
+[32m+[m[32m            int nearestCluster = 0;[m
+[32m+[m[32m            for (int j = 0; j < centroids.size(); j++) {[m
+[32m+[m[32m                double distance = distanceMetric.calculate(point, centroids.get(j));[m
+[32m+[m[32m                if (distance < minDistance) {[m
+[32m+[m[32m                    minDistance = distance;[m
+[32m+[m[32m                    nearestCluster = j;[m
+[32m+[m[32m                }[m
+[32m+[m[32m            }[m
+[32m+[m[32m            assignments[i] = nearestCluster;[m
+[32m+[m[32m        }[m
+[32m+[m[32m        return a
